@@ -1,0 +1,230 @@
+{% extends "base.html" %}
+{% block title %}Reports &amp; CSV Export — Smart Digital Attendance{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1" style="color: var(--olive-dark);">Attendance Reports</h1>
+    <p class="text-muted mb-0">Student-wise and monthly attendance percentages with instant CSV export.</p>
+  </div>
+  <a
+    href="{{ url_for('export_reports_csv', department=filters.department, year=filters.year, section=filters.section, month=filters.month) }}"
+    class="btn btn-olive"
+  >
+    <i class="bi bi-download me-2"></i>Export CSV Report
+  </a>
+</div>
+
+<!-- Filter Panel -->
+<div class="card-beige p-3 p-md-4 mb-4">
+  <form method="get" action="{{ url_for('reports') }}" class="row g-3 align-items-end">
+    <div class="col-6 col-md-3">
+      <label for="department" class="form-label small fw-semibold">Department</label>
+      <select class="form-select" id="department" name="department">
+        <option value="">All Departments</option>
+        {% for d in options.departments %}
+          <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-6 col-md-2">
+      <label for="year" class="form-label small fw-semibold">Year</label>
+      <select class="form-select" id="year" name="year">
+        <option value="">All Years</option>
+        {% for y in options.years %}
+          <option value="{{ y }}" {% if filters.year == y|string %}selected{% endif %}>Year {{ y }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-6 col-md-2">
+      <label for="section" class="form-label small fw-semibold">Section</label>
+      <select class="form-select" id="section" name="section">
+        <option value="">All Sections</option>
+        {% for s in options.sections %}
+          <option value="{{ s }}" {% if filters.section == s %}selected{% endif %}>Sec {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <label for="month" class="form-label small fw-semibold">Month <span class="text-muted fw-normal">(optional)</span></label>
+      <input
+        type="month"
+        class="form-control"
+        id="month"
+        name="month"
+        value="{{ filters.month }}"
+      >
+    </div>
+
+    <div class="col-12 col-md-2 d-flex gap-2">
+      <button type="submit" class="btn btn-olive flex-grow-1">
+        <i class="bi bi-funnel me-1"></i>Apply
+      </button>
+      {% if filters.department or filters.year or filters.section or filters.month %}
+        <a href="{{ url_for('reports') }}" class="btn btn-beige" title="Reset filters" aria-label="Reset filters">
+          <i class="bi bi-arrow-counterclockwise"></i>
+        </a>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<!-- Summary Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Students Matched</div>
+      <div class="kpi-value">{{ summary.student_count }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card">
+      <div class="kpi-label">Records Evaluated</div>
+      <div class="kpi-value">{{ summary.total_entries }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card kpi-present">
+      <div class="kpi-label">Filtered Average</div>
+      <div class="kpi-value">
+        {% if summary.overall_pct is not none %}{{ "%.1f"|format(summary.overall_pct) }}%{% else %}&mdash;{% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="kpi-card {% if summary.below_75_count > 0 %}kpi-absent{% else %}kpi-present{% endif %}">
+      <div class="kpi-label">Below 75%</div>
+      <div class="kpi-value" style="color: {% if summary.below_75_count > 0 %}var(--absent-fg){% else %}var(--present-fg){% endif %};">
+        {{ summary.below_75_count }}
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Student-wise Breakdown -->
+  <div class="col-lg-8">
+    <div class="card-beige overflow-hidden">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center"
+           style="border-color: var(--border-sand) !important; background-color: var(--surface-warm);">
+        <div>
+          <h2 class="h5 fw-bold mb-0" style="color: var(--olive-dark);">Student-wise Attendance</h2>
+          <small class="text-muted">
+            {% if filters.month %}Month: <span class="mono">{{ filters.month }}</span>{% else %}All recorded dates{% endif %}
+          </small>
+        </div>
+        <span class="pill-olive">{{ student_reports|length }} student{{ 's' if student_reports|length != 1 else '' }}</span>
+      </div>
+
+      {% if student_reports %}
+      <div class="table-responsive">
+        <table class="table table-beige table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Roll No</th>
+              <th>Name</th>
+              <th>Class</th>
+              <th class="text-center">Total</th>
+              <th class="text-center">Present</th>
+              <th class="text-center">Absent</th>
+              <th>Attendance %</th>
+              <th class="text-end">Standing</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in student_reports %}
+            <tr>
+              <td class="mono fw-semibold">{{ r.roll_number }}</td>
+              <td class="fw-semibold">{{ r.name }}</td>
+              <td><span class="pill-olive">{{ r.department }} Y{{ r.year }}{{ r.section }}</span></td>
+              <td class="text-center mono">{{ r.total_classes }}</td>
+              <td class="text-center mono" style="color: var(--present-fg);">{{ r.present_count }}</td>
+              <td class="text-center mono" style="color: var(--absent-fg);">{{ r.absent_count }}</td>
+              <td style="min-width: 130px;">
+                {% if r.percentage is not none %}
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="progress flex-grow-1" style="height: 7px; background-color: #DFD6C3;">
+                      <div
+                        class="progress-bar"
+                        style="width: {{ r.percentage }}%; background-color: {% if r.percentage < 75 %}var(--absent-fg){% else %}var(--olive-primary){% endif %};"
+                      ></div>
+                    </div>
+                    <span class="mono small fw-semibold">{{ "%.1f"|format(r.percentage) }}%</span>
+                  </div>
+                {% else %}
+                  <span class="text-muted small">&mdash;</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if r.standing == 'Good' %}
+                  <span class="pill-present">Good</span>
+                {% elif r.standing == 'Below 75%' %}
+                  <span class="pill-absent">Below 75%</span>
+                {% else %}
+                  <span class="pill-neutral">No Records</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted">
+        <i class="bi bi-clipboard-data fs-1 d-block mb-2" style="color: var(--olive-sage);"></i>
+        <p class="mb-0">No students match the selected filters.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Date-wise / Monthly Breakdown -->
+  <div class="col-lg-4">
+    <div class="card-beige overflow-hidden">
+      <div class="p-3 px-4 border-bottom"
+           style="border-color: var(--border-sand) !important; background-color: var(--surface-warm);">
+        <h2 class="h5 fw-bold mb-0" style="color: var(--olive-dark);">Daily Session Log</h2>
+        <small class="text-muted">Recent dates for active filters (up to 31 days)</small>
+      </div>
+
+      {% if daily_breakdown %}
+      <div class="table-responsive">
+        <table class="table table-beige table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th class="text-center">P / A</th>
+              <th class="text-end">Rate</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for day in daily_breakdown %}
+            <tr>
+              <td class="mono small fw-semibold">{{ day.date }}</td>
+              <td class="text-center mono small">
+                <span style="color: var(--present-fg);">{{ day.present_count }}</span>
+                /
+                <span style="color: var(--absent-fg);">{{ day.absent_count }}</span>
+              </td>
+              <td class="text-end">
+                <span class="{% if day.percentage < 75 %}pill-absent{% else %}pill-present{% endif %} mono">
+                  {{ "%.1f"|format(day.percentage) }}%
+                </span>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-4 text-center text-muted small">
+        No attendance dates recorded for this filter yet.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

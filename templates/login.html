@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Sign In — Smart Digital Attendance{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center py-4 py-md-5">
+  <div class="col-12 col-md-10 col-lg-9 col-xl-8">
+    <div class="card-beige overflow-hidden">
+      <div class="row g-0">
+        <!-- Left Olive Panel -->
+        <div class="col-md-5 p-4 p-lg-5 d-flex flex-column justify-content-between text-white"
+             style="background: linear-gradient(155deg, #2F3E1B 0%, #4F632C 100%);">
+          <div>
+            <div class="d-inline-flex align-items-center gap-2 px-3 py-1 rounded-pill mb-4"
+                 style="background: rgba(244, 239, 228, 0.16); font-size: 0.8rem; color: #F4EFE4;">
+              <i class="bi bi-mortarboard-fill"></i>
+              <span>Education Technology</span>
+            </div>
+            <h1 class="h2 fw-bold mb-3" style="color: #FAF6EC;">Smart Digital Attendance</h1>
+            <p class="mb-4" style="color: #E3DEC9; font-size: 0.94rem; line-height: 1.6;">
+              Digitise daily classroom registers, prevent duplicate entries, and generate instant percentage reports with CSV export.
+            </p>
+          </div>
+          <div class="pt-3 border-top" style="border-color: rgba(244, 239, 228, 0.22) !important; font-size: 0.82rem; color: #DDD6C1;">
+            <div><i class="bi bi-shield-lock me-2"></i>Protected faculty portal</div>
+            <div class="mt-1"><i class="bi bi-database-check me-2"></i>SQLite backed &middot; Zero paper</div>
+          </div>
+        </div>
+
+        <!-- Right Beige/Ivory Sign-In Form -->
+        <div class="col-md-7 p-4 p-lg-5 bg-white" style="background-color: var(--surface-ivory) !important;">
+          <h2 class="h4 fw-bold mb-1" style="color: var(--olive-dark);">Teacher &amp; Admin Sign In</h2>
+          <p class="text-muted small mb-4">Enter your credentials to access attendance &amp; student records.</p>
+
+          <form method="post" action="{{ url_for('login', next=request.args.get('next', '')) }}" novalidate>
+            <div class="mb-3">
+              <label for="username" class="form-label fw-semibold small">Username</label>
+              <div class="input-group">
+                <span class="input-group-text" style="background-color: var(--bg-beige); border-color: #CFC3AB;">
+                  <i class="bi bi-person" style="color: var(--olive-dark);"></i>
+                </span>
+                <input
+                  type="text"
+                  class="form-control"
+                  id="username"
+                  name="username"
+                  value="{{ username or '' }}"
+                  placeholder="Enter username"
+                  autocomplete="username"
+                  required
+                  autofocus
+                >
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <label for="password" class="form-label fw-semibold small">Password</label>
+              <div class="input-group">
+                <span class="input-group-text" style="background-color: var(--bg-beige); border-color: #CFC3AB;">
+                  <i class="bi bi-key" style="color: var(--olive-dark);"></i>
+                </span>
+                <input
+                  type="password"
+                  class="form-control"
+                  id="password"
+                  name="password"
+                  placeholder="Enter password"
+                  autocomplete="current-password"
+                  required
+                >
+                <button
+                  class="btn btn-beige"
+                  type="button"
+                  id="togglePassword"
+                  aria-label="Show or hide password"
+                  title="Show or hide password"
+                >
+                  <i class="bi bi-eye" id="togglePasswordIcon"></i>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-olive w-100 py-2">
+              <i class="bi bi-box-arrow-in-right me-2"></i>Sign In to Dashboard
+            </button>
+          </form>
+
+          <div class="mt-4 p-3 rounded-3" style="background-color: var(--bg-beige); border: 1px solid var(--border-sand); font-size: 0.82rem;">
+            <strong style="color: var(--olive-dark);">First-run default login:</strong>
+            <span class="mono">admin</span> / <span class="mono">admin123</span>
+            <div class="text-muted mt-1">Configure <span class="mono">ADMIN_USER</span> and <span class="mono">ADMIN_PASSWORD</span> in your environment for production.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const toggleBtn = document.getElementById('togglePassword');
+  const passwordInput = document.getElementById('password');
+  const toggleIcon = document.getElementById('togglePasswordIcon');
+
+  if (toggleBtn && passwordInput) {
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = passwordInput.type === 'password';
+      passwordInput.type = isHidden ? 'text' : 'password';
+      toggleIcon.className = isHidden ? 'bi bi-eye-slash' : 'bi bi-eye';
+    });
+  }
+</script>
+{% endblock %}

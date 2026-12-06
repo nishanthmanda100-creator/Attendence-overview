@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Mark Attendance — Smart Digital Attendance{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <h1 class="h2 fw-bold mb-1" style="color: var(--olive-dark);">Daily Attendance Entry</h1>
+    <p class="text-muted mb-0">Select department, year, section, and date. Re-saving updates existing records without duplicates.</p>
+  </div>
+</div>
+
+<!-- Class & Date Selection -->
+<div class="card-beige p-3 p-md-4 mb-4">
+  <form method="get" action="{{ url_for('attendance') }}" class="row g-3 align-items-end">
+    <div class="col-6 col-md-3">
+      <label for="department" class="form-label small fw-semibold">Department</label>
+      <select class="form-select" id="department" name="department" required>
+        <option value="">Select department</option>
+        {% for d in options.departments %}
+          <option value="{{ d }}" {% if filters.department == d %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-6 col-md-2">
+      <label for="year" class="form-label small fw-semibold">Year</label>
+      <select class="form-select" id="year" name="year" required>
+        <option value="">Select year</option>
+        {% for y in options.years %}
+          <option value="{{ y }}" {% if filters.year == y|string %}selected{% endif %}>Year {{ y }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-6 col-md-2">
+      <label for="section" class="form-label small fw-semibold">Section</label>
+      <select class="form-select" id="section" name="section" required>
+        <option value="">Select section</option>
+        {% for s in options.sections %}
+          <option value="{{ s }}" {% if filters.section == s %}selected{% endif %}>Section {{ s }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="col-6 col-md-3">
+      <label for="date" class="form-label small fw-semibold">Date</label>
+      <input
+        type="date"
+        class="form-control"
+        id="date"
+        name="date"
+        value="{{ filters.date }}"
+        required
+      >
+    </div>
+
+    <div class="col-12 col-md-2 d-grid">
+      <button type="submit" class="btn btn-olive">
+        <i class="bi bi-funnel me-1"></i>Load Class
+      </button>
+    </div>
+  </form>
+
+  {% if options.classes %}
+  <div class="mt-3 pt-3 border-top d-flex flex-wrap align-items-center gap-2" style="border-color: var(--border-sand) !important;">
+    <span class="small text-muted fw-semibold me-1">Quick select class:</span>
+    {% for c in options.classes %}
+      <a
+        href="{{ url_for('attendance', department=c.department, year=c.year, section=c.section, date=filters.date) }}"
+        class="btn btn-sm {% if filters.department == c.department and filters.year == c.year|string and filters.section == c.section %}btn-olive{% else %}btn-outline-olive{% endif %}"
+      >
+        {{ c.department }} &middot; Y{{ c.year }} {{ c.section }}
+        <span class="opacity-75">({{ c.student_count }})</span>
+      </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+
+{% if class_selected %}
+  {% if roster %}
+    <form method="post" action="{{ url_for('attendance') }}" id="attendanceForm">
+      <input type="hidden" name="department" value="{{ filters.department }}">
+      <input type="hidden" name="year" value="{{ filters.year }}">
+      <input type="hidden" name="section" value="{{ filters.section }}">
+      <input type="hidden" name="date" value="{{ filters.date }}">
+
+      <div class="card-beige overflow-hidden">
+        <!-- Toolbar -->
+        <div class="p-3 px-4 border-bottom d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3"
+             style="border-color: var(--border-sand) !important; background-color: var(--surface-warm);">
+          <div>
+            <h2 class="h5 fw-bold mb-1" style="color: var(--olive-dark);">
+              {{ filters.department }} &middot; Year {{ filters.year }} &middot; Section {{ filters.section }}
+              <span class="pill-olive ms-2 mono">{{ filters.date }}</span>
+            </h2>
+            <div class="small text-muted" id="liveSummary">
+              {% if existing_count > 0 %}
+                <span class="text-success fw-semibold"><i class="bi bi-arrow-repeat me-1"></i>{{ existing_count }} existing record{{ 's' if existing_count != 1 else '' }} loaded</span> &mdash; saving updates without duplicates.
+              {% else %}
+                Mark every student Present or Absent, or use the quick buttons.
+              {% endif %}
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-success fw-semibold" id="markAllPresent">
+              <i class="bi bi-check-all me-1"></i>All Present
+            </button>
+            <button type="button" class="btn btn-sm btn-outline-danger fw-semibold" id="markAllAbsent">
+              <i class="bi bi-x-circle me-1"></i>All Absent
+            </button>
+          </div>
+        </div>
+
+        <!-- Student Roster -->
+        <div class="table-responsive">
+          <table class="table table-beige table-hover align-middle">
+            <thead>
+              <tr>
+                <th style="width: 60px;">#</th>
+                <th>Roll Number</th>
+                <th>Student Name</th>
+                <th>Record State</th>
+                <th class="text-end">Attendance Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for stu in roster %}
+              <tr>
+                <td class="text-muted mono">{{ loop.index }}</td>
+                <td class="mono fw-semibold">
+                  {{ stu.roll_number }}
+                  <input type="hidden" name="student_ids" value="{{ stu.id }}">
+                </td>
+                <td class="fw-semibold">{{ stu.name }}</td>
+                <td>
+                  {% if stu.existing_status == 'Present' %}
+                    <span class="pill-present">Saved: Present</span>
+                  {% elif stu.existing_status == 'Absent' %}
+                    <span class="pill-absent">Saved: Absent</span>
+                  {% else %}
+                    <span class="pill-neutral">Not marked yet</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <div class="btn-group status-toggle-group" role="group" aria-label="Attendance status for {{ stu.name }}">
+                    <input
+                      type="radio"
+                      class="btn-check status-radio"
+                      name="status_{{ stu.id }}"
+                      id="present_{{ stu.id }}"
+                      value="Present"
+                      {% if stu.existing_status == 'Present' %}checked{% endif %}
+                      required
+                    >
+                    <label class="btn btn-sm btn-status-present px-3" for="present_{{ stu.id }}">
+                      <i class="bi bi-check-lg me-1"></i>Present
+                    </label>
+
+                    <input
+                      type="radio"
+                      class="btn-check status-radio"
+                      name="status_{{ stu.id }}"
+                      id="absent_{{ stu.id }}"
+                      value="Absent"
+                      {% if stu.existing_status == 'Absent' %}checked{% endif %}
+                      required
+                    >
+                    <label class="btn btn-sm btn-status-absent px-3" for="absent_{{ stu.id }}">
+                      <i class="bi bi-x-lg me-1"></i>Absent
+                    </label>
+                  </div>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="p-3 px-4 border-top d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3"
+             style="border-color: var(--border-sand) !important; background-color: var(--surface-warm);">
+          <div class="small fw-semibold" id="liveCounter" style="color: var(--olive-dark);"></div>
+          <button type="submit" class="btn btn-olive px-4">
+            <i class="bi bi-save2 me-2"></i>Save Attendance ({{ roster|length }} Students)
+          </button>
+        </div>
+      </div>
+    </form>
+  {% else %}
+    <div class="card-beige p-5 text-center text-muted">
+      <i class="bi bi-person-x fs-1 d-block mb-2" style="color: var(--olive-sage);"></i>
+      <h2 class="h5 fw-bold mb-1" style="color: var(--olive-dark);">No Students Found in This Class</h2>
+      <p class="small mb-3">
+        No students are registered under <strong>{{ filters.department }} &middot; Year {{ filters.year }} &middot; Section {{ filters.section }}</strong>.
+      </p>
+      <a href="{{ url_for('add_student') }}" class="btn btn-olive btn-sm">
+        <i class="bi bi-person-plus me-1"></i>Register Student
+      </a>
+    </div>
+  {% endif %}
+{% else %}
+  <div class="card-beige p-5 text-center text-muted">
+    <i class="bi bi-calendar2-check fs-1 d-block mb-2" style="color: var(--olive-sage);"></i>
+    <h2 class="h5 fw-bold mb-1" style="color: var(--olive-dark);">Choose a Class &amp; Date Above</h2>
+    <p class="small mb-0">Select Department, Year, Section, and Date (or click a quick-select class pill) to load the roster.</p>
+  </div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  (function () {
+    const totalStudents = {{ roster|length if roster else 0 }};
+    const counterEl = document.getElementById('liveCounter');
+    const btnAllPresent = document.getElementById('markAllPresent');
+    const btnAllAbsent = document.getElementById('markAllAbsent');
+
+    function updateCounter() {
+      if (!counterEl) return;
+      const present = document.querySelectorAll('.status-radio[value="Present"]:checked').length;
+      const absent = document.querySelectorAll('.status-radio[value="Absent"]:checked').length;
+      const unmarked = Math.max(0, totalStudents - (present + absent));
+      counterEl.textContent = `Selected: ${present} Present · ${absent} Absent · ${unmarked} Unmarked`;
+    }
+
+    function setAll(targetValue) {
+      document.querySelectorAll(`.status-radio[value="${targetValue}"]`).forEach((radio) => {
+        radio.checked = true;
+      });
+      updateCounter();
+    }
+
+    if (btnAllPresent) {
+      btnAllPresent.addEventListener('click', () => setAll('Present'));
+    }
+    if (btnAllAbsent) {
+      btnAllAbsent.addEventListener('click', () => setAll('Absent'));
+    }
+    document.querySelectorAll('.status-radio').forEach((radio) => {
+      radio.addEventListener('change', updateCounter);
+    });
+    updateCounter();
+  })();
+</script>
+{% endblock %}

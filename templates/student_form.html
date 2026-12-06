@@ -1,0 +1,134 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit Student' if mode == 'edit' else 'Register Student' }} — Smart Digital Attendance{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8 col-xl-7">
+    <div class="mb-3">
+      <a href="{{ url_for('students') }}" class="text-decoration-none small fw-semibold" style="color: var(--olive-primary);">
+        <i class="bi bi-arrow-left me-1"></i>Back to Student Directory
+      </a>
+    </div>
+
+    <div class="card-beige p-4 p-md-5">
+      <h1 class="h3 fw-bold mb-1" style="color: var(--olive-dark);">
+        {% if mode == 'edit' %}
+          Edit Student Record
+        {% else %}
+          Register New Student
+        {% endif %}
+      </h1>
+      <p class="text-muted small mb-4">
+        Roll number must be unique across all departments. Email is optional.
+      </p>
+
+      <form method="post" novalidate>
+        <div class="row g-3">
+          <div class="col-md-5">
+            <label for="roll_number" class="form-label fw-semibold small">Roll Number <span class="text-danger">*</span></label>
+            <input
+              type="text"
+              class="form-control mono"
+              id="roll_number"
+              name="roll_number"
+              value="{{ student.roll_number }}"
+              placeholder="e.g. CSE2405"
+              required
+              maxlength="30"
+              autofocus
+            >
+            <div class="form-text">Letters, numbers, '-' or '_' only.</div>
+          </div>
+
+          <div class="col-md-7">
+            <label for="name" class="form-label fw-semibold small">Full Name <span class="text-danger">*</span></label>
+            <input
+              type="text"
+              class="form-control"
+              id="name"
+              name="name"
+              value="{{ student.name }}"
+              placeholder="e.g. Priya Raman"
+              required
+              maxlength="100"
+            >
+          </div>
+
+          <div class="col-12">
+            <label for="email" class="form-label fw-semibold small">Email Address <span class="text-muted fw-normal">(optional)</span></label>
+            <input
+              type="email"
+              class="form-control"
+              id="email"
+              name="email"
+              value="{{ student.email }}"
+              placeholder="e.g. priya.raman@college.edu"
+              maxlength="120"
+            >
+          </div>
+
+          <div class="col-md-4">
+            <label for="department" class="form-label fw-semibold small">Department <span class="text-danger">*</span></label>
+            <input
+              type="text"
+              class="form-control text-uppercase"
+              id="department"
+              name="department"
+              list="department-options"
+              value="{{ student.department }}"
+              placeholder="e.g. CSE"
+              required
+              maxlength="20"
+            >
+            <datalist id="department-options">
+              {% for d in options.departments %}
+                <option value="{{ d }}">
+              {% endfor %}
+            </datalist>
+          </div>
+
+          <div class="col-md-4">
+            <label for="year" class="form-label fw-semibold small">Year <span class="text-danger">*</span></label>
+            <select class="form-select" id="year" name="year" required>
+              <option value="">Select year</option>
+              {% for y in [1, 2, 3, 4, 5, 6] %}
+                <option value="{{ y }}" {% if student.year|string == y|string %}selected{% endif %}>Year {{ y }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-4">
+            <label for="section" class="form-label fw-semibold small">Section <span class="text-danger">*</span></label>
+            <input
+              type="text"
+              class="form-control text-uppercase"
+              id="section"
+              name="section"
+              list="section-options"
+              value="{{ student.section }}"
+              placeholder="e.g. A"
+              required
+              maxlength="10"
+            >
+            <datalist id="section-options">
+              {% for s in options.sections %}
+                <option value="{{ s }}">
+              {% endfor %}
+            </datalist>
+          </div>
+        </div>
+
+        <hr class="my-4" style="border-color: var(--border-sand);">
+
+        <div class="d-flex flex-wrap gap-2 justify-content-end">
+          <a href="{{ url_for('students') }}" class="btn btn-beige px-4">Cancel</a>
+          <button type="submit" class="btn btn-olive px-4">
+            <i class="bi bi-check-lg me-1"></i>
+            {{ 'Save Changes' if mode == 'edit' else 'Register Student' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Smart Digital Attendance{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+  <div>
+    <span class="pill-olive mb-2 d-inline-block"><i class="bi bi-calendar3 me-1"></i>Today: {{ today_iso }}</span>
+    <h1 class="h2 fw-bold mb-1" style="color: var(--olive-dark);">Attendance Overview</h1>
+    <p class="text-muted mb-0">Live summary of student enrollment, today&rsquo;s attendance, and shortage alerts.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('attendance') }}" class="btn btn-olive">
+      <i class="bi bi-check2-square me-1"></i>Mark Attendance
+    </a>
+    <a href="{{ url_for('add_student') }}" class="btn btn-outline-olive">
+      <i class="bi bi-person-plus me-1"></i>Add Student
+    </a>
+    <a href="{{ url_for('reports') }}" class="btn btn-beige">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i>Reports
+    </a>
+  </div>
+</div>
+
+<!-- KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-label">Total Students</span>
+        <i class="bi bi-people fs-5" style="color: var(--olive-primary);"></i>
+      </div>
+      <div class="kpi-value">{{ total_students }}</div>
+      <div class="small text-muted mt-1">Active across all departments</div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-present">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-label">Present / Absent Today</span>
+        <i class="bi bi-calendar-check fs-5" style="color: var(--present-fg);"></i>
+      </div>
+      <div class="kpi-value">
+        <span style="color: var(--present-fg);">{{ present_today }}</span>
+        <span class="fs-5 text-muted fw-normal">/</span>
+        <span style="color: var(--absent-fg);">{{ absent_today }}</span>
+      </div>
+      <div class="small text-muted mt-1">{{ unmarked_today }} unmarked today</div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-label">Overall Attendance</span>
+        <i class="bi bi-graph-up-arrow fs-5" style="color: var(--olive-primary);"></i>
+      </div>
+      <div class="kpi-value">
+        {% if overall_pct is not none %}
+          {{ "%.1f"|format(overall_pct) }}%
+        {% else %}
+          &mdash;
+        {% endif %}
+      </div>
+      <div class="small text-muted mt-1">Across {{ total_records }} recorded entries</div>
+    </div>
+  </div>
+
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card {% if below_75|length > 0 %}kpi-absent{% else %}kpi-present{% endif %}">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <span class="kpi-label">Below 75% Alert</span>
+        <i class="bi bi-exclamation-triangle fs-5" style="color: {% if below_75|length > 0 %}var(--absent-fg){% else %}var(--present-fg){% endif %};"></i>
+      </div>
+      <div class="kpi-value" style="color: {% if below_75|length > 0 %}var(--absent-fg){% else %}var(--present-fg){% endif %};">
+        {{ below_75|length }}
+      </div>
+      <div class="small text-muted mt-1">Students needing attention</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Students Below 75% -->
+  <div class="col-lg-8">
+    <div class="card-beige h-100 overflow-hidden">
+      <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center" style="border-color: var(--border-sand) !important; background-color: var(--surface-warm);">
+        <div>
+          <h2 class="h5 fw-bold mb-0" style="color: var(--olive-dark);">Students Below 75% Attendance</h2>
+          <small class="text-muted">Automatically flagged from recorded attendance sessions</small>
+        </div>
+        <a href="{{ url_for('reports') }}" class="btn btn-sm btn-outline-olive">Full Report</a>
+      </div>
+
+      {% if below_75 %}
+      <div class="table-responsive">
+        <table class="table table-beige table-hover align-middle">
+          <thead>
+            <tr>
+              <th>Roll No</th>
+              <th>Student</th>
+              <th>Class</th>
+              <th class="text-center">Attended</th>
+              <th class="text-end">Percentage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for stu in below_75 %}
+            <tr>
+              <td class="mono fw-semibold">{{ stu.roll_number }}</td>
+              <td>{{ stu.name }}</td>
+              <td><span class="pill-olive">{{ stu.department }} &middot; Y{{ stu.year }} {{ stu.section }}</span></td>
+              <td class="text-center mono">{{ stu.present_count }}/{{ stu.total_classes }}</td>
+              <td class="text-end"><span class="pill-absent mono">{{ "%.1f"|format(stu.percentage) }}%</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="p-5 text-center text-muted">
+        <i class="bi bi-patch-check fs-1 d-block mb-2" style="color: var(--present-fg);"></i>
+        <p class="mb-0 fw-semibold">All recorded students are at or above 75% attendance.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Department Summary -->
+  <div class="col-lg-4">
+    <div class="card-beige h-100 overflow-hidden">
+      <div class="p-3 px-4 border-bottom" style="border-color: var(--border-sand) !important; background-color: var(--surface-warm);">
+        <h2 class="h5 fw-bold mb-0" style="color: var(--olive-dark);">By Department</h2>
+        <small class="text-muted">Enrolled students &amp; overall rate</small>
+      </div>
+      <div class="p-3 px-4">
+        {% if dept_summary %}
+          <div class="d-flex flex-column gap-3">
+            {% for dept in dept_summary %}
+            <div class="p-3 rounded-3" style="background-color: var(--bg-beige); border: 1px solid var(--border-sand);">
+              <div class="d-flex justify-content-between align-items-center mb-1">
+                <strong style="color: var(--olive-dark);">{{ dept.department }}</strong>
+                <span class="small text-muted">{{ dept.student_count }} student{{ 's' if dept.student_count != 1 else '' }}</span>
+              </div>
+              <div class="d-flex justify-content-between align-items-center small mb-1">
+                <span>Attendance</span>
+                <span class="mono fw-semibold">
+                  {% if dept.percentage is not none %}{{ "%.1f"|format(dept.percentage) }}%{% else %}No records{% endif %}
+                </span>
+              </div>
+              <div class="progress" style="height: 7px; background-color: #DFD6C3;">
+                <div
+                  class="progress-bar"
+                  role="progressbar"
+                  style="width: {{ dept.percentage or 0 }}%; background-color: {% if dept.percentage is not none and dept.percentage < 75 %}var(--absent-fg){% else %}var(--olive-primary){% endif %};"
+                  aria-valuenow="{{ dept.percentage or 0 }}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                ></div>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center text-muted py-4">
+            No students registered yet. <a href="{{ url_for('add_student') }}">Add your first student</a>.
+          </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
